@@ -14,6 +14,11 @@ Multiple clients can share playback. Closing a terminal leaves audio playing.
 The TUI footer shows the main shortcuts for the focused panel and ends with
 `[H] Help`. Press `H` to view the available shortcuts for the current focus
 and playback state. Press `Esc` to close Help and return to the same panel.
+
+In the Songs panel, `i` opens information for the selected song, including
+its file path and the metadata available in the track list. Use `↑` and
+`↓` to scroll when needed and `Esc` to close the dialog.
+
 If the daemon exits, an open client retains its lists and selection.
 
 The Menu client uses one information row for the current track, formatted as
