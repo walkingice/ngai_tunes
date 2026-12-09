@@ -128,22 +128,19 @@ impl App {
         } else {
             "Quit"
         };
-        let [primary_keys, help_key] =
-            Layout::horizontal([Constraint::Min(0), Constraint::Length(9)]).areas(keys);
         let hint_style = Style::default().fg(Color::DarkGray);
         let keys_text = if keys_text.is_empty() {
             String::new()
         } else {
             format!("   {keys_text}")
         };
-        frame.render_widget(
-            Paragraph::new(format!(
-                "[Tab] Focus   [T] Tabs{songs_key}{keys_text}   [Esc] Detach   [q] {quit_action}"
-            ))
-            .style(hint_style),
-            primary_keys,
+        let hints = format!(
+            "[Tab] Focus   [T] Tabs{songs_key}{keys_text}   [Esc] Detach   [q] {quit_action}"
         );
-        frame.render_widget(Paragraph::new(" [H] Help").style(hint_style), help_key);
+        frame.render_widget(
+            Paragraph::new(footer_with_help(&hints, keys.width)).style(hint_style),
+            keys,
+        );
         if let Some(dialog) = &self.scan_dialog {
             self.render_scan_dialog(frame, dialog);
         }
@@ -467,6 +464,24 @@ fn path_tail(path: &str, width: usize) -> String {
     format!("…{}", tail.chars().rev().collect::<String>())
 }
 
+fn footer_with_help(hints: &str, width: u16) -> String {
+    const HELP: &str = "[H] Help";
+    const SEPARATOR: &str = "   ";
+    let mut footer = String::new();
+    let mut remaining = usize::from(width).saturating_sub(HELP.len());
+    for hint in hints.split(SEPARATOR) {
+        let required = Line::from(hint).width() + SEPARATOR.len();
+        if required > remaining {
+            break;
+        }
+        footer.push_str(hint);
+        footer.push_str(SEPARATOR);
+        remaining -= required;
+    }
+    footer.push_str(HELP);
+    footer
+}
+
 fn render_dialog(frame: &mut Frame, title: &str, text: &str, buttons: &str, height: u16) {
     let height = height.min(frame.area().height);
     let width = 60.min(frame.area().width);
@@ -510,10 +525,21 @@ fn playback_progress(position: u64, duration: Option<u64>, width: u16) -> Line<'
 #[cfg(test)]
 mod tests {
     #[test]
+    fn footer_keeps_help_adjacent_to_whole_hints_at_any_width() {
+        let hints = "[Tab] Focus   [T] Tabs";
+        assert_eq!(
+            footer_with_help(hints, 100),
+            "[Tab] Focus   [T] Tabs   [H] Help"
+        );
+        assert_eq!(footer_with_help(hints, 30), "[Tab] Focus   [H] Help");
+        assert_eq!(footer_with_help(hints, 12), "[H] Help");
+    }
+
+    #[test]
     fn footer_keeps_help_last_and_hides_secondary_shortcuts() {
         let mut app = App::new(None, Vec::new(), None);
         app.page = Page::Scanned;
-        let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(160, 24)).unwrap();
 
         for focus in [
             Focus::Playback,
@@ -524,8 +550,8 @@ mod tests {
             app.focus = focus;
             terminal.draw(|frame| app.render(frame)).unwrap();
             let buffer = terminal.backend().buffer();
-            let footer: String = (0..120).map(|x| buffer[(x, 23)].symbol()).collect();
-            assert!(footer.trim_end().ends_with("[H] Help"));
+            let footer: String = (0..160).map(|x| buffer[(x, 23)].symbol()).collect();
+            assert!(footer.trim_end().ends_with("[q] Quit   [H] Help"));
             assert!(!footer.contains("Reset filters"));
             assert!(!footer.contains("[P] Playback"));
             assert!(!footer.contains("[Enter] Filter"));
