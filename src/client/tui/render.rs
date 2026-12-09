@@ -105,6 +105,9 @@ impl App {
             Focus::Sidebar => "[Enter] Open",
             Focus::Filter(_) => "",
             Focus::Main if self.page == Page::Scan => "[Enter] Activate",
+            Focus::Main if self.selected_song().is_some() => {
+                "[Enter] ▶   [i] Song info   [Space] ▶/⏸"
+            }
             Focus::Main => "[Enter] ▶   [Space] ▶/⏸",
             Focus::Playback
                 if self
@@ -152,6 +155,9 @@ impl App {
             let height = shortcuts.lines().count() as u16 + 5;
             render_dialog(frame, "Help", &shortcuts, "[Esc] Close", height);
         }
+        if let Some(info) = &self.song_info {
+            render_song_info(frame, info);
+        }
     }
 
     fn help_shortcuts(&self, quit_action: &str) -> String {
@@ -187,6 +193,9 @@ impl App {
         }
         if self.focus != Focus::Sidebar {
             shortcuts.push("[Space] Play/Pause");
+        }
+        if self.selected_song().is_some() {
+            shortcuts.push("[i] Song info");
         }
         if self.focus == Focus::Playback && self.snapshot.is_some() {
             shortcuts.extend(["[n] Next   [p/N] Previous", "[r] Repeat   [o] Order"]);
@@ -482,9 +491,76 @@ fn footer_with_help(hints: &str, width: u16) -> String {
     footer
 }
 
+const DIALOG_WIDTH: u16 = 60;
+
+fn render_song_info(frame: &mut Frame, info: &super::SongInfo) {
+    let track = &info.track;
+    let path = track
+        .path
+        .to_str()
+        .map_or_else(|| format!("{:?}", track.path.as_os_str()), str::to_owned);
+    let fields = [
+        ("Title", Some(track.title.clone())),
+        ("Artist", track.artist.clone()),
+        ("Album", track.album.clone()),
+        ("Genre", track.genre.clone()),
+        (
+            "Track number",
+            track.track_number.map(|number| number.to_string()),
+        ),
+        ("Duration", track.duration_ms.map(clock)),
+        ("Path", Some(path)),
+    ];
+    let width = DIALOG_WIDTH.min(frame.area().width).saturating_sub(4);
+    let lines: Vec<String> = fields
+        .into_iter()
+        .filter_map(|(label, value)| value.map(|value| format!("{label}: {value}")))
+        .flat_map(|field| wrap_song_field(&field, usize::from(width)))
+        .collect();
+    let visible = lines
+        .len()
+        .min(usize::from(frame.area().height.saturating_sub(5)));
+    let max_scroll = lines.len() - visible;
+    let scroll = info.scroll.get().min(max_scroll);
+    info.scroll.set(scroll);
+    let buttons = if max_scroll > 0 && width >= 24 {
+        "[↑/↓] Scroll   [Esc] Close"
+    } else {
+        "[Esc] Close"
+    };
+    let text = lines[scroll..scroll + visible].join("\n");
+    render_dialog(frame, "Song info", &text, buttons, visible as u16 + 5);
+}
+
+fn wrap_song_field(field: &str, width: usize) -> Vec<String> {
+    if width == 0 {
+        return Vec::new();
+    }
+    let mut escaped = String::with_capacity(field.len());
+    for character in field.chars() {
+        if character.is_control() {
+            escaped.extend(character.escape_debug());
+        } else {
+            escaped.push(character);
+        }
+    }
+    let mut lines = vec![String::new()];
+    let mut line_width = 0;
+    for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(escaped.as_str(), true) {
+        let grapheme_width = Line::from(grapheme).width();
+        if line_width > 0 && line_width + grapheme_width > width {
+            lines.push(String::new());
+            line_width = 0;
+        }
+        lines.last_mut().unwrap().push_str(grapheme);
+        line_width += grapheme_width;
+    }
+    lines
+}
+
 fn render_dialog(frame: &mut Frame, title: &str, text: &str, buttons: &str, height: u16) {
     let height = height.min(frame.area().height);
-    let width = 60.min(frame.area().width);
+    let width = DIALOG_WIDTH.min(frame.area().width);
     let area = Rect::new(
         frame.area().x + (frame.area().width - width) / 2,
         frame.area().y + (frame.area().height - height) / 2,
@@ -524,6 +600,66 @@ fn playback_progress(position: u64, duration: Option<u64>, width: u16) -> Line<'
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn song_info_displays_selected_tags_and_scrolls_to_the_end_of_the_path() {
+        use crate::protocol::Track;
+        use crossterm::event::KeyCode;
+
+        let mut app = App::new(None, Vec::new(), None);
+        app.tracks = vec![
+            Track {
+                title: "Another song".into(),
+                path: "/music/other.flac".into(),
+                artist: None,
+                album: None,
+                genre: None,
+                track_number: None,
+                duration_ms: None,
+            },
+            Track {
+                title: "Selected song".into(),
+                path: format!("/music/{}ending.flac", "folder/".repeat(20)).into(),
+                artist: Some("Example artist".into()),
+                album: Some("Example album".into()),
+                genre: Some("Example genre".into()),
+                track_number: Some(3),
+                duration_ms: Some(95_000),
+            },
+        ];
+        app.cursor = 1;
+        let mut terminal = Terminal::new(TestBackend::new(45, 14)).unwrap();
+        let draw = |terminal: &mut Terminal<TestBackend>, app: &App| {
+            terminal.draw(|frame| app.render(frame)).unwrap();
+            terminal
+                .backend()
+                .buffer()
+                .content
+                .iter()
+                .map(|cell| cell.symbol())
+                .collect::<String>()
+        };
+        assert!(app.help_shortcuts("Quit").contains("[i] Song info"));
+        assert!(!app.key(KeyCode::Char('i')));
+        let view = draw(&mut terminal, &app);
+        for field in [
+            "Title: Selected song",
+            "Artist: Example artist",
+            "Album: Example album",
+            "Genre: Example genre",
+            "Track number: 3",
+            "Duration: 1:35",
+            "Path: /music/",
+        ] {
+            assert!(view.contains(field), "missing {field}");
+        }
+        assert!(!view.contains("ending.flac"));
+        assert!(!app.key(KeyCode::Down));
+        assert!(draw(&mut terminal, &app).contains("ending.flac"));
+        assert!(!app.key(KeyCode::Esc));
+        assert!(app.song_info.is_none());
+        assert_eq!(app.cursor, 1);
+    }
+
     #[test]
     fn footer_keeps_help_adjacent_to_whole_hints_at_any_width() {
         let hints = "[Tab] Focus   [T] Tabs";

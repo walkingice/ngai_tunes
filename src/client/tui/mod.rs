@@ -172,6 +172,11 @@ fn settings_rows(count: usize) -> impl Iterator<Item = SettingsRow> {
         .chain([SettingsRow::Add, SettingsRow::Spacer, SettingsRow::Scan])
 }
 
+struct SongInfo {
+    track: Track,
+    scroll: std::cell::Cell<usize>,
+}
+
 struct App {
     source: Option<PathBuf>,
     directory_tracks: Vec<Track>,
@@ -192,6 +197,7 @@ struct App {
     scan_cursor: usize,
     scan_dialog: Option<ScanDialog>,
     help_open: bool,
+    song_info: Option<SongInfo>,
     config_load: ConfigLoad,
     initialized: bool,
     pending: Option<u64>,
@@ -226,6 +232,7 @@ impl App {
             scan_cursor: 0,
             scan_dialog: None,
             help_open: false,
+            song_info: None,
             initialized: false,
             pending: None,
             pending_play: None,
@@ -283,7 +290,7 @@ impl App {
                 && let Event::Key(key) = event::read()?
                 && key.kind != KeyEventKind::Release
                 && !(key.kind == KeyEventKind::Repeat
-                    && (key.code == KeyCode::Char('q')
+                    && (matches!(key.code, KeyCode::Char('q') | KeyCode::Esc)
                         || (scan_was_running && key.code == KeyCode::Enter)))
                 && self.key_event(key.code, key.modifiers)
             {
@@ -467,6 +474,19 @@ impl App {
     }
 
     fn key(&mut self, key: KeyCode) -> bool {
+        if let Some(info) = &self.song_info {
+            match key {
+                KeyCode::Esc => self.song_info = None,
+                KeyCode::Up | KeyCode::Char('k') => {
+                    info.scroll.set(info.scroll.get().saturating_sub(1));
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    info.scroll.set(info.scroll.get().saturating_add(1));
+                }
+                _ => {}
+            }
+            return false;
+        }
         if self.help_open {
             if key == KeyCode::Esc {
                 self.help_open = false;
@@ -567,6 +587,12 @@ impl App {
                 );
             }
             KeyCode::Enter if self.page == Page::Scan => self.scan_activate(),
+            KeyCode::Char('i') => {
+                self.song_info = self.selected_song().cloned().map(|track| SongInfo {
+                    track,
+                    scroll: std::cell::Cell::new(0),
+                });
+            }
             KeyCode::Up
             | KeyCode::Down
             | KeyCode::PageUp
@@ -829,6 +855,14 @@ impl App {
             Page::Browsing => (&self.directory_tracks, self.directory_cursor),
             _ => (&self.tracks, self.cursor),
         }
+    }
+
+    fn selected_song(&self) -> Option<&Track> {
+        if self.focus != Focus::Main || self.page == Page::Scan {
+            return None;
+        }
+        let (songs, cursor) = self.songs();
+        songs.get(cursor)
     }
 }
 
