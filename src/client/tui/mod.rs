@@ -191,6 +191,7 @@ struct App {
     library_load: Option<Receiver<io::Result<Library>>>,
     scan_cursor: usize,
     scan_dialog: Option<ScanDialog>,
+    help_open: bool,
     config_load: ConfigLoad,
     initialized: bool,
     pending: Option<u64>,
@@ -224,6 +225,7 @@ impl App {
             library_load: None,
             scan_cursor: 0,
             scan_dialog: None,
+            help_open: false,
             initialized: false,
             pending: None,
             pending_play: None,
@@ -465,11 +467,21 @@ impl App {
     }
 
     fn key(&mut self, key: KeyCode) -> bool {
+        if self.help_open {
+            if key == KeyCode::Esc {
+                self.help_open = false;
+            }
+            return false;
+        }
         if self.scan_dialog.is_some() {
             self.scan_dialog_key(key);
             return false;
         }
         let key = match key {
+            KeyCode::Char('H') => {
+                self.help_open = true;
+                return false;
+            }
             KeyCode::Char('h') => KeyCode::Left,
             KeyCode::Char('j') => KeyCode::Down,
             KeyCode::Char('k') => KeyCode::Up,

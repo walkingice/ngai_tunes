@@ -103,7 +103,7 @@ impl App {
         }
         let keys_text = match self.focus {
             Focus::Sidebar => "[Enter] Open",
-            Focus::Filter(_) => "[Enter] Filter",
+            Focus::Filter(_) => "",
             Focus::Main if self.page == Page::Scan => "[Enter] Activate",
             Focus::Main => "[Enter] ▶   [Space] ▶/⏸",
             Focus::Playback
@@ -118,32 +118,91 @@ impl App {
                 "[Enter] ⏹   [Space] ▶/⏸   [n] Next   [p/N] Previous   [r] Repeat   [o] Order"
             }
         };
-        let songs_key = if self.page == Page::Scan {
-            ""
-        } else {
+        let songs_key = if matches!(self.focus, Focus::Filter(_)) && self.page != Page::Scan {
             "   [S] Songs"
+        } else {
+            ""
         };
         let quit_action = if self.quit_key_stops_playback() {
             "Stop"
         } else {
             "Quit"
         };
-        let reset_key = if self.page == Page::Scanned {
-            "[R] Reset filters   "
+        let [primary_keys, help_key] =
+            Layout::horizontal([Constraint::Min(0), Constraint::Length(9)]).areas(keys);
+        let hint_style = Style::default().fg(Color::DarkGray);
+        let keys_text = if keys_text.is_empty() {
+            String::new()
         } else {
-            ""
+            format!("   {keys_text}")
         };
         frame.render_widget(
             Paragraph::new(format!(
-                "{reset_key}[Tab] Focus   [T] Tabs   [P] Playback{songs_key}   {keys_text}   [Esc] Detach   [q] {quit_action}"
+                "[Tab] Focus   [T] Tabs{songs_key}{keys_text}   [Esc] Detach   [q] {quit_action}"
             ))
-            .style(Style::default().fg(Color::DarkGray))
-            .wrap(Wrap { trim: true }),
-            keys,
+            .style(hint_style),
+            primary_keys,
         );
+        frame.render_widget(Paragraph::new(" [H] Help").style(hint_style), help_key);
         if let Some(dialog) = &self.scan_dialog {
             self.render_scan_dialog(frame, dialog);
         }
+        if self.help_open {
+            let mut shortcuts = self.help_shortcuts(quit_action);
+            if frame.area().width < 54 {
+                shortcuts = shortcuts.replace("   ", "\n");
+            }
+            let height = shortcuts.lines().count() as u16 + 5;
+            render_dialog(frame, "Help", &shortcuts, "[Esc] Close", height);
+        }
+    }
+
+    fn help_shortcuts(&self, quit_action: &str) -> String {
+        let mut shortcuts = vec!["[Tab] Focus   [T] Tabs   [P] Playback"];
+        if self.page != Page::Scan {
+            shortcuts.push("[S] Songs");
+        }
+        if self.page == Page::Scanned {
+            shortcuts.push("[R] Reset filters");
+        }
+        match self.focus {
+            Focus::Sidebar => shortcuts.extend(["[↑/k] Up   [↓/j] Down", "[Enter] Open"]),
+            Focus::Filter(_) | Focus::Main => {
+                shortcuts.extend([
+                    "[↑/k] Up   [↓/j] Down   [Home/End] First/last",
+                    "[PgUp/Ctrl+u] Page up   [PgDn/Ctrl+d] Page down",
+                ]);
+                shortcuts.push(match self.focus {
+                    Focus::Filter(_) => "[Enter] Filter",
+                    _ if self.page == Page::Scan => "[Enter] Activate",
+                    _ => "[Enter] Play",
+                });
+            }
+            Focus::Playback => {
+                if let Some(state) = &self.snapshot {
+                    shortcuts.push(if state.status == Status::Stopping {
+                        "[Enter] Restart"
+                    } else {
+                        "[Enter] Stop"
+                    });
+                }
+            }
+        }
+        if self.focus != Focus::Sidebar {
+            shortcuts.push("[Space] Play/Pause");
+        }
+        if self.focus == Focus::Playback && self.snapshot.is_some() {
+            shortcuts.extend(["[n] Next   [p/N] Previous", "[r] Repeat   [o] Order"]);
+        }
+        if self
+            .playback_command(crossterm::event::KeyCode::Left)
+            .is_some()
+        {
+            shortcuts.extend(["[←/h] Seek backward", "[→/l] Seek forward"]);
+        }
+        let exit = format!("[Esc] Detach   [q] {quit_action}");
+        shortcuts.extend([exit.as_str(), "[H] Help"]);
+        shortcuts.join("\n")
     }
 
     fn render_scan(&self, frame: &mut Frame, area: Rect) {
@@ -226,7 +285,7 @@ impl App {
                 "[Enter] Save    [Esc] Cancel",
             ),
         };
-        render_dialog(frame, title, &text, buttons);
+        render_dialog(frame, title, &text, buttons, 9);
     }
 
     fn render_library(&self, frame: &mut Frame, area: Rect) {
@@ -408,8 +467,8 @@ fn path_tail(path: &str, width: usize) -> String {
     format!("…{}", tail.chars().rev().collect::<String>())
 }
 
-fn render_dialog(frame: &mut Frame, title: &str, text: &str, buttons: &str) {
-    let height = 9.min(frame.area().height);
+fn render_dialog(frame: &mut Frame, title: &str, text: &str, buttons: &str, height: u16) {
+    let height = height.min(frame.area().height);
     let width = 60.min(frame.area().width);
     let area = Rect::new(
         frame.area().x + (frame.area().width - width) / 2,
@@ -450,6 +509,60 @@ fn playback_progress(position: u64, duration: Option<u64>, width: u16) -> Line<'
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn footer_keeps_help_last_and_hides_secondary_shortcuts() {
+        let mut app = App::new(None, Vec::new(), None);
+        app.page = Page::Scanned;
+        let mut terminal = Terminal::new(TestBackend::new(120, 24)).unwrap();
+
+        for focus in [
+            Focus::Playback,
+            Focus::Filter(Facet::Genre),
+            Focus::Main,
+            Focus::Sidebar,
+        ] {
+            app.focus = focus;
+            terminal.draw(|frame| app.render(frame)).unwrap();
+            let buffer = terminal.backend().buffer();
+            let footer: String = (0..120).map(|x| buffer[(x, 23)].symbol()).collect();
+            assert!(footer.trim_end().ends_with("[H] Help"));
+            assert!(!footer.contains("Reset filters"));
+            assert!(!footer.contains("[P] Playback"));
+            assert!(!footer.contains("[Enter] Filter"));
+            assert_eq!(
+                footer.contains("[S] Songs"),
+                matches!(focus, Focus::Filter(_))
+            );
+        }
+    }
+
+    #[test]
+    fn help_uses_uppercase_h_and_preserves_panel_focus() {
+        use crossterm::event::KeyCode;
+
+        let mut app = App::new(None, Vec::new(), None);
+        assert!(!app.key(KeyCode::Char('h')));
+        assert!(!app.help_open);
+        assert!(!app.key(KeyCode::Char('H')));
+        assert!(app.help_open);
+        assert!(!app.key(KeyCode::Char('T')));
+        assert!(!app.key(KeyCode::Char('q')));
+        assert!(app.focus == Focus::Main);
+
+        let shortcuts = app.help_shortcuts("Quit");
+        assert!(shortcuts.contains("[P] Playback"));
+        assert!(shortcuts.contains("[Enter] Play"));
+        assert!(shortcuts.ends_with("[H] Help"));
+        assert!(!shortcuts.contains("[n] Next"));
+        assert!(!app.key(KeyCode::Esc));
+        assert!(!app.help_open);
+
+        app.key(KeyCode::Char('T'));
+        let shortcuts = app.help_shortcuts("Quit");
+        assert!(shortcuts.contains("[Enter] Open"));
+        assert!(!shortcuts.contains("[Space]"));
+    }
+
     use super::*;
     use ratatui::{Terminal, backend::TestBackend};
 
