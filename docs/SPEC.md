@@ -10,6 +10,10 @@ session. Playing shows its queue and current track. Without a daemon,
 the client opens with an empty queue and reports that no session is available.
 
 Multiple clients can share playback. Closing a terminal leaves audio playing.
+
+The TUI footer shows the main shortcuts for the focused panel and ends with
+`[H] Help`. Press `H` to view the available shortcuts for the current focus
+and playback state. Press `Esc` to close Help and return to the same panel.
 If the daemon exits, an open client retains its lists and selection.
 
 The Menu client uses one information row for the current track, formatted as

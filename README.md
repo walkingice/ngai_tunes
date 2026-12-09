@@ -67,7 +67,7 @@ The TUI has three tabs by default. Passing a directory at launch adds a
 - Scanned lists tracks from the library index.
 - Settings lets you configure and scan music directories.
 
-Shortcuts are case-sensitive. More shortcuts appear at the bottom of the screen.
+Shortcuts are case-sensitive. Press `H` to open Help for the focused panel.
 
 - `<Tab>` moves focus.
 - `T` focuses Tabs.
