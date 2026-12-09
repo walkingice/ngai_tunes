@@ -990,7 +990,7 @@ mod tests {
         writer.write(&track("First", "A")).unwrap();
         writer.write(&track("Second", "B")).unwrap();
         writer.publish().unwrap();
-        app.config_load = ConfigLoad::Loaded(store);
+        (app.config_load, app.config) = ConfigLoad::load(Ok(store));
         app.reload_library();
         assert!(app.library.songs.is_empty());
         wait_for_library(&mut app);
