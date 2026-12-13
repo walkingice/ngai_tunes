@@ -105,9 +105,6 @@ impl App {
             Focus::Sidebar => "[Enter] Open",
             Focus::Filter(_) => "",
             Focus::Main if self.page == Page::Scan => "[Enter] Activate",
-            Focus::Main if self.selected_song().is_some() => {
-                "[Enter] ▶   [i] Song info   [Space] ▶/⏸"
-            }
             Focus::Main => "[Enter] ▶   [Space] ▶/⏸",
             Focus::Playback
                 if self
@@ -644,6 +641,9 @@ mod tests {
                 .collect::<String>()
         };
         assert!(app.help_shortcuts("Quit").contains("[i] Song info"));
+        let footer = draw(&mut terminal, &app);
+        assert!(footer.contains("[Enter] ▶"));
+        assert!(!footer.contains("[i] Song info"));
         assert!(!app.key(KeyCode::Char('i')));
         let view = draw(&mut terminal, &app);
         for field in [
