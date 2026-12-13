@@ -414,18 +414,19 @@ impl App {
             .map_or("—", |track| &track.title);
         let position = self.position();
         let duration = state.duration_ms.map_or_else(|| "—".into(), clock);
+        let active_style = Style::default().fg(Color::LightCyan);
         let order = match state.order {
-            Order::Sequential => "→",
-            Order::Random => "⤨",
+            Order::Sequential => Span::raw("→"),
+            Order::Random => Span::styled("⤨", active_style),
         };
         let play = match state.status {
             Status::Playing => "⏸",
             Status::Pausing | Status::Stopping => "▶",
         };
         let repeat = match state.repeat {
-            Repeat::Off => "•",
-            Repeat::All => "↻",
-            Repeat::One => "↻₁",
+            Repeat::Off => Span::raw("•"),
+            Repeat::All => Span::styled("↻", active_style),
+            Repeat::One => Span::styled("↻₁", active_style),
         };
         let [title, progress, controls] = Layout::vertical([Constraint::Length(1); 3]).areas(inner);
         frame.render_widget(Line::from(track).centered(), title);
@@ -435,7 +436,11 @@ impl App {
         );
 
         let time = Line::from(format!("{} / {duration}", clock(position)));
-        let symbols = Line::from(format!("{order}   ≪   {play}   ≫   {repeat}"));
+        let symbols = Line::from(vec![
+            order,
+            Span::raw(format!("   ≪   {play}   ≫   ")),
+            repeat,
+        ]);
         let time_width = (time.width() as u16).min(controls.width);
         let centered_offset = controls.width.saturating_sub(symbols.width() as u16) / 2;
         let available = controls.width.saturating_sub(time_width.saturating_add(1));
@@ -727,6 +732,53 @@ mod tests {
 
     use super::*;
     use ratatui::{Terminal, backend::TestBackend};
+
+    #[test]
+    fn playback_highlights_active_order_and_repeat_icons() {
+        let mut app = App::new(Some("music".into()), Vec::new(), None);
+        let mut terminal = Terminal::new(TestBackend::new(100, 6)).unwrap();
+        for (order, repeat, icons) in [
+            (
+                Order::Sequential,
+                Repeat::Off,
+                [("→", Color::Reset), ("•", Color::Reset)],
+            ),
+            (
+                Order::Random,
+                Repeat::All,
+                [("⤨", Color::LightCyan), ("↻", Color::LightCyan)],
+            ),
+            (
+                Order::Sequential,
+                Repeat::One,
+                [("→", Color::Reset), ("₁", Color::LightCyan)],
+            ),
+        ] {
+            app.snapshot = Some(crate::protocol::Snapshot {
+                revision: 1,
+                queue: Default::default(),
+                current: None,
+                status: Status::Stopping,
+                position_ms: 0,
+                duration_ms: None,
+                repeat,
+                order,
+                error: None,
+            });
+            terminal
+                .draw(|frame| app.render_playback(frame, frame.area()))
+                .unwrap();
+            let buffer = terminal.backend().buffer();
+            for (symbol, color) in icons {
+                let cell = buffer
+                    .content
+                    .iter()
+                    .find(|cell| cell.symbol() == symbol)
+                    .unwrap();
+                assert_eq!(cell.fg, color, "color of {symbol}");
+            }
+        }
+    }
 
     #[test]
     fn song_lists_share_the_songs_panel_title() {
