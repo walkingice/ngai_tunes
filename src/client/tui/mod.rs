@@ -521,6 +521,14 @@ impl App {
             KeyCode::Char('T') => self.focus = Focus::Sidebar,
             KeyCode::Char('P') => self.focus = Focus::Playback,
             KeyCode::Char('S') if self.page != Page::Scan => self.focus = Focus::Main,
+            KeyCode::Char('F') if self.page == Page::Scanned => {
+                self.focus = match self.focus {
+                    Focus::Filter(facet) => facet
+                        .next()
+                        .map_or(Focus::Filter(Facet::Genre), Focus::Filter),
+                    _ => Focus::Filter(Facet::Genre),
+                };
+            }
             KeyCode::Char('R') if self.page == Page::Scanned => self.library.reset_filters(),
             KeyCode::Tab => {
                 self.focus = match self.focus {
@@ -1530,6 +1538,34 @@ mod tests {
         app.key(KeyCode::Char('S'));
         assert!(app.focus == Focus::Playback);
         assert!(app.page == Page::Scan);
+    }
+
+    #[test]
+    fn scanned_filter_shortcut_focuses_and_cycles_filters() {
+        let mut app = App::new(None, Vec::new(), None);
+        for page in [Page::Playing, Page::Browsing, Page::Scan] {
+            app.page = page;
+            app.focus = Focus::Main;
+            app.key(KeyCode::Char('F'));
+            assert!(app.page == page);
+            assert!(app.focus == Focus::Main);
+        }
+
+        app.page = Page::Scanned;
+        for focus in [Focus::Sidebar, Focus::Main, Focus::Playback] {
+            app.focus = focus;
+            app.key(KeyCode::Char('F'));
+            assert!(app.focus == Focus::Filter(Facet::Genre));
+        }
+        app.focus = Focus::Filter(Facet::Genre);
+        for focus in [
+            Focus::Filter(Facet::Artist),
+            Focus::Filter(Facet::Album),
+            Focus::Filter(Facet::Genre),
+        ] {
+            app.key(KeyCode::Char('F'));
+            assert!(app.focus == focus);
+        }
     }
 
     #[test]

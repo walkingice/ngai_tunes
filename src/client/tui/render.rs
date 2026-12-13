@@ -159,6 +159,9 @@ impl App {
 
     fn help_shortcuts(&self, quit_action: &str) -> String {
         let mut shortcuts = vec!["[Tab] Focus   [T] Tabs   [P] Playback"];
+        if self.page == Page::Scanned {
+            shortcuts.push("[F] Filters");
+        }
         if self.page != Page::Scan {
             shortcuts.push("[S] Songs");
         }
@@ -718,9 +721,13 @@ mod tests {
 
         let shortcuts = app.help_shortcuts("Quit");
         assert!(shortcuts.contains("[P] Playback"));
+        assert!(!shortcuts.contains("[F] Filters"));
         assert!(shortcuts.contains("[Enter] Play"));
         assert!(shortcuts.ends_with("[H] Help"));
         assert!(!shortcuts.contains("[n] Next"));
+
+        app.page = Page::Scanned;
+        assert!(app.help_shortcuts("Quit").contains("[F] Filters"));
         assert!(!app.key(KeyCode::Esc));
         assert!(!app.help_open);
 
