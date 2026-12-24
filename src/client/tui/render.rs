@@ -150,7 +150,8 @@ impl App {
                 shortcuts = shortcuts.replace("   ", "\n");
             }
             let height = shortcuts.lines().count() as u16 + 5;
-            render_dialog(frame, "Help", &shortcuts, "[Esc] Close", height);
+            let title = concat!("Help · v", env!("CARGO_PKG_VERSION"));
+            render_dialog(frame, title, &shortcuts, "[Esc] Close", height);
         }
         if let Some(info) = &self.song_info {
             render_song_info(frame, info);
@@ -704,6 +705,22 @@ mod tests {
                 matches!(focus, Focus::Filter(_))
             );
         }
+    }
+
+    #[test]
+    fn help_title_shows_the_package_version() {
+        let mut app = App::new(None, Vec::new(), None);
+        app.help_open = true;
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal.draw(|frame| app.render(frame)).unwrap();
+        let view: String = terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect();
+        assert!(view.contains(concat!("Help · v", env!("CARGO_PKG_VERSION"))));
     }
 
     #[test]

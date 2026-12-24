@@ -63,8 +63,15 @@ impl Tray {
         let play = MenuItem::new("▶ Play", false, None);
         let next = MenuItem::new("≫ Next", false, None);
         let previous = MenuItem::new("≪ Previous", false, None);
+        let version = MenuItem::new(
+            concat!("Ngai Tunes ", env!("CARGO_PKG_VERSION")),
+            false,
+            None,
+        );
         let exit = MenuItem::new("Exit", true, None);
-        menu.append_items(&[&status, &play, &next, &previous, &repeat, &order, &exit])?;
+        menu.append_items(&[
+            &status, &play, &next, &previous, &repeat, &order, &version, &exit,
+        ])?;
         let builder = TrayIconBuilder::new()
             .with_menu(Box::new(menu.clone()))
             .with_tooltip("Ngai Tunes");
