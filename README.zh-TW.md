@@ -16,6 +16,30 @@
 - ID3 tag 編輯
 - 音樂檔案管理
 
+## 下載
+
+編譯好的檔案放在 [Releases 頁面]，請依平台下載。
+
+| 平台 | TUI 與 Menu Client | macOS 選單列 App |
+| --- | --- | --- |
+| macOS，Apple 晶片 | `aarch64-apple-darwin.tar.gz` | `aarch64-apple-darwin-app.zip` |
+| macOS，Intel | `x86_64-apple-darwin.tar.gz` | `x86_64-apple-darwin-app.zip` |
+| Linux，x86-64 | `x86_64-unknown-linux-gnu.tar.gz` | |
+| Linux，ARM64 | `aarch64-unknown-linux-gnu.tar.gz` | |
+
+`.tar.gz` 裡的執行檔直接執行是 TUI，加上 `--menu` 則是 Menu Client。
+Linux 版需要 glibc 2.39 以上（Ubuntu 24.04 或更新版本）與 ALSA 函式庫。
+
+macOS 版沒有經過 Apple 公證，用瀏覽器下載後會被系統擋下。請先用
+`SHA256SUMS` 核對檔案，再移除解壓縮後的執行檔或 App 的隔離屬性。
+
+```sh
+xattr -d com.apple.quarantine ngai-tunes
+xattr -dr com.apple.quarantine "Ngai Tunes.app"
+```
+
+[Releases 頁面]: https://github.com/walkingice/ngai_tunes/releases
+
 ## 編譯
 
 請在專案根目錄使用 Make、Rust 和 Cargo 執行下列指令。macOS 使用 Core Audio。
@@ -149,5 +173,13 @@ busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher 
 
 
 ## 開發
+
+發布新版本時，先修改 `Cargo.toml` 的 `version`，執行 `cargo check` 更新
+`Cargo.lock`，將兩個檔案一起 commit，再推送對應的 tag。
+
+```sh
+git tag v0.2.0
+git push origin main v0.2.0
+```
 
 另請參閱[規格](docs/SPEC.md)和[架構](docs/ARCH.md)。

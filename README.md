@@ -16,6 +16,32 @@ Non-goals
 - Editing ID3 tags
 - Managing music files
 
+## Download
+
+Prebuilt packages are on the [releases page]. Pick the file for your platform.
+
+| Platform | TUI and menu client | macOS menu bar app |
+| --- | --- | --- |
+| macOS, Apple silicon | `aarch64-apple-darwin.tar.gz` | `aarch64-apple-darwin-app.zip` |
+| macOS, Intel | `x86_64-apple-darwin.tar.gz` | `x86_64-apple-darwin-app.zip` |
+| Linux, x86-64 | `x86_64-unknown-linux-gnu.tar.gz` | |
+| Linux, ARM64 | `aarch64-unknown-linux-gnu.tar.gz` | |
+
+The executable in each `.tar.gz` runs the TUI, or the menu client with
+`--menu`. The Linux builds need glibc 2.39 or newer (Ubuntu 24.04 or later)
+and the ALSA library.
+
+The macOS builds are not notarized, so macOS blocks them after a browser
+download. After checking the file against `SHA256SUMS`, remove the quarantine
+attribute from the extracted executable or app.
+
+```sh
+xattr -d com.apple.quarantine ngai-tunes
+xattr -dr com.apple.quarantine "Ngai Tunes.app"
+```
+
+[releases page]: https://github.com/walkingice/ngai_tunes/releases
+
 ## Build
 
 Run the commands below from the repository root with Make, Rust, and Cargo.
@@ -159,5 +185,13 @@ needs a panel or extension that provides a StatusNotifierItem host.
 [cargo-bundle]: https://github.com/burtonageo/cargo-bundle
 
 ## Development
+
+To publish a release, set `version` in `Cargo.toml`, run `cargo check` to
+update `Cargo.lock`, and commit both files. Then push a matching tag.
+
+```sh
+git tag v0.2.0
+git push origin main v0.2.0
+```
 
 See the [specification](docs/SPEC.md) and [architecture](docs/ARCH.md).
