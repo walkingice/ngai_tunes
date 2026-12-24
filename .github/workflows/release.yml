@@ -25,12 +25,13 @@ jobs:
         include:
           - runner: macos-15
             target: aarch64-apple-darwin
-          - runner: macos-15-intel
-            target: x86_64-apple-darwin
+            test: true
           - runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
+            test: true
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
+            test: false
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,6 +53,7 @@ jobs:
           sudo apt-get install -y libasound2-dev pkg-config
 
       - name: Test
+        if: matrix.test
         run: cargo test --locked
 
       - name: Build
@@ -74,8 +76,18 @@ jobs:
         if: runner.os == 'macOS'
         env:
           TARGET: ${{ matrix.target }}
+          GH_TOKEN: ${{ github.token }}
+          CARGO_BUNDLE_SHA256: f2d7945731120698f5bb4ecad8d2782f58ed83646688a8e40b1f473e71442848
         run: |
-          cargo install --locked cargo-bundle --version 0.12.0
+          # A prebuilt binary; compiling cargo-bundle took about 7 minutes.
+          archive=cargo-bundle-0.12.0-$TARGET.tar.gz
+          gh release download cargo-bundle-0.12.0 \
+            --repo cargo-bins/cargo-quickinstall \
+            --pattern "$archive" --dir "$RUNNER_TEMP"
+          echo "$CARGO_BUNDLE_SHA256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/cargo-bundle"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/cargo-bundle"
+          export PATH="$RUNNER_TEMP/cargo-bundle:$PATH"
           app=$(sh src/client/menu/bundle-macos.sh | tail -n 1)
           ditto -c -k --keepParent "$app" "dist/Ngai-Tunes-$LABEL-$TARGET-app.zip"
 

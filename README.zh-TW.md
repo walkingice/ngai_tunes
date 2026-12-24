@@ -23,9 +23,10 @@
 | 平台 | TUI 與 Menu Client | macOS 選單列 App |
 | --- | --- | --- |
 | macOS，Apple 晶片 | `aarch64-apple-darwin.tar.gz` | `aarch64-apple-darwin-app.zip` |
-| macOS，Intel | `x86_64-apple-darwin.tar.gz` | `x86_64-apple-darwin-app.zip` |
 | Linux，x86-64 | `x86_64-unknown-linux-gnu.tar.gz` | |
 | Linux，ARM64 | `aarch64-unknown-linux-gnu.tar.gz` | |
+
+Intel Mac 請[自行編譯](#編譯)。
 
 `.tar.gz` 裡的執行檔直接執行是 TUI，加上 `--menu` 則是 Menu Client。
 Linux 版需要 glibc 2.39 以上（Ubuntu 24.04 或更新版本）與 ALSA 函式庫。

@@ -23,9 +23,10 @@ Prebuilt packages are on the [releases page]. Pick the file for your platform.
 | Platform | TUI and menu client | macOS menu bar app |
 | --- | --- | --- |
 | macOS, Apple silicon | `aarch64-apple-darwin.tar.gz` | `aarch64-apple-darwin-app.zip` |
-| macOS, Intel | `x86_64-apple-darwin.tar.gz` | `x86_64-apple-darwin-app.zip` |
 | Linux, x86-64 | `x86_64-unknown-linux-gnu.tar.gz` | |
 | Linux, ARM64 | `aarch64-unknown-linux-gnu.tar.gz` | |
+
+For Intel Macs, [build from source](#build).
 
 The executable in each `.tar.gz` runs the TUI, or the menu client with
 `--menu`. The Linux builds need glibc 2.39 or newer (Ubuntu 24.04 or later)
