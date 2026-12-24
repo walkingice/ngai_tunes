@@ -1700,7 +1700,7 @@ dependencies = [
 
 [[package]]
 name = "ngai_tunes"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "block2",
  "clap",
